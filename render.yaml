@@ -1,0 +1,22 @@
+# Blueprint do Render: cria a API NestJS a partir deste repositório.
+# Documentação: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: quiz-vocacional-api
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: backend
+    branch: main
+    # As migrations rodam no build porque o plano gratuito não tem "pre-deploy command".
+    buildCommand: npm ci && npm run build && npx prisma migrate deploy
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # valor secreto: preenchido no painel do Render (string do Neon)

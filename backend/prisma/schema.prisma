@@ -1,0 +1,116 @@
+// Modelo de dados do Quiz Vocacional CEUB.
+// Padrão exigido para as tabelas: tbl + número + nome (ex.: tbl_001_administradores).
+// O quiz usa o modelo RIASEC (Holland): cada alternativa pontua um dos 6 perfis
+// e cada curso é ligado aos perfis com que tem mais afinidade.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Únicos usuários com login: administradores do conteúdo (senha guardada como hash bcrypt).
+model Administrador {
+  id        Int      @id @default(autoincrement())
+  nome      String   @db.VarChar(120)
+  email     String   @unique @db.VarChar(180)
+  senhaHash String   @map("senha_hash") @db.VarChar(255)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@map("tbl_001_administradores")
+}
+
+/// Os 6 perfis RIASEC: R (Realista), I (Investigativo), A (Artístico),
+/// S (Social), E (Empreendedor) e C (Convencional).
+model Area {
+  id           Int           @id @default(autoincrement())
+  codigo       String        @unique @db.Char(1)
+  nome         String        @db.VarChar(60)
+  descricao    String
+  cursos       CursoArea[]
+  alternativas Alternativa[]
+
+  @@map("tbl_002_areas")
+}
+
+/// Cursos de graduação ofertados pelo CEUB.
+model Curso {
+  id               Int         @id @default(autoincrement())
+  nome             String      @db.VarChar(150)
+  slug             String      @unique @db.VarChar(160)
+  descricao        String
+  grau             String      @db.VarChar(40)
+  duracaoSemestres Int         @map("duracao_semestres")
+  turnos           String      @db.VarChar(80)
+  modalidade       String      @db.VarChar(40)
+  linkOficial      String?     @map("link_oficial") @db.VarChar(300)
+  ativo            Boolean     @default(true)
+  areas            CursoArea[]
+
+  @@map("tbl_003_cursos")
+}
+
+/// Afinidade de cada curso com cada perfil RIASEC (peso 1 a 3).
+model CursoArea {
+  cursoId Int   @map("curso_id")
+  areaId  Int   @map("area_id")
+  peso    Int   @default(1) @db.SmallInt
+  curso   Curso @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  area    Area  @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@id([cursoId, areaId])
+  @@map("tbl_004_curso_area")
+}
+
+model Pergunta {
+  id           Int           @id @default(autoincrement())
+  enunciado    String
+  ordem        Int
+  ativa        Boolean       @default(true)
+  alternativas Alternativa[]
+  respostas    Resposta[]
+
+  @@map("tbl_005_perguntas")
+}
+
+/// Cada alternativa soma "peso" pontos no perfil RIASEC indicado.
+model Alternativa {
+  id         Int        @id @default(autoincrement())
+  perguntaId Int        @map("pergunta_id")
+  areaId     Int        @map("area_id")
+  texto      String
+  peso       Int        @default(1) @db.SmallInt
+  pergunta   Pergunta   @relation(fields: [perguntaId], references: [id], onDelete: Cascade)
+  area       Area       @relation(fields: [areaId], references: [id])
+  respostas  Resposta[]
+
+  @@map("tbl_006_alternativas")
+}
+
+/// Resultado anônimo de um quiz. O id (UUID) gera o link compartilhável do resultado.
+model Resultado {
+  id           String     @id @default(uuid()) @db.Uuid
+  codigoPerfil String     @map("codigo_perfil") @db.VarChar(6)
+  pontuacao    Json
+  criadoEm     DateTime   @default(now()) @map("criado_em")
+  respostas    Resposta[]
+
+  @@map("tbl_007_resultados")
+}
+
+model Resposta {
+  id            Int         @id @default(autoincrement())
+  resultadoId   String      @map("resultado_id") @db.Uuid
+  perguntaId    Int         @map("pergunta_id")
+  alternativaId Int         @map("alternativa_id")
+  resultado     Resultado   @relation(fields: [resultadoId], references: [id], onDelete: Cascade)
+  pergunta      Pergunta    @relation(fields: [perguntaId], references: [id])
+  alternativa   Alternativa @relation(fields: [alternativaId], references: [id])
+
+  @@map("tbl_008_respostas")
+}

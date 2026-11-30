@@ -1,0 +1,16 @@
+# Mantém a API do Render (plano gratuito) acordada: sem acessos ela "dorme" após 15 min.
+# Complementa o monitor do UptimeRobot. A URL fica na variável do repositório HEALTH_URL
+# (Settings → Secrets and variables → Actions → Variables), ex.: https://SEU-SITE.vercel.app/api/health
+name: Keep-alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HEALTH_URL != '' }}
+    steps:
+      - run: curl --silent --show-error --max-time 90 --retry 2 "${{ vars.HEALTH_URL }}"

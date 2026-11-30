@@ -1,0 +1,207 @@
+# Quiz Vocacional CEUB
+
+Aplicação web **pública e gratuita** que ajuda estudantes recém-saídos do Ensino Médio a descobrir quais cursos de graduação do **CEUB (Centro Universitário de Brasília)** combinam com o seu perfil, por meio de um quiz vocacional baseado no modelo **RIASEC (Holland)**.
+
+Projeto da disciplina **Desenvolvimento Web** — Prof. William Ribeiro.
+Equipe: **Maria Rita** e **Cauã Cavalhieri**.
+
+> 🚧 Em desenvolvimento. Este README é atualizado a cada etapa e documenta **tudo** sobre o projeto: como foi desenvolvido, onde está hospedado, banco de dados, frameworks e decisões técnicas.
+
+## Links
+
+| O quê | Endereço |
+|---|---|
+| Site (produção) | _a definir após o primeiro deploy na Vercel_ |
+| API (produção) | `<site>/api` (repassada pela Vercel para o Render) |
+| Documentação da API (Swagger) | `<site>/api/docs` |
+| Verificação de saúde | `<site>/api/health` |
+| Repositório | https://github.com/mariagramosa/quiz_vocacional_desweb |
+
+## Sumário
+
+1. [Funcionalidades](#funcionalidades)
+2. [Tecnologias](#tecnologias)
+3. [Arquitetura e hospedagem](#arquitetura-e-hospedagem)
+4. [Estrutura do repositório](#estrutura-do-repositório)
+5. [Banco de dados](#banco-de-dados)
+6. [Segurança](#segurança)
+7. [Acessibilidade, Mobile First e performance](#acessibilidade-mobile-first-e-performance)
+8. [Testes e integração contínua](#testes-e-integração-contínua)
+9. [Como rodar localmente](#como-rodar-localmente)
+10. [Implantação (deploy)](#implantação-deploy)
+11. [Fluxo de trabalho no Git](#fluxo-de-trabalho-no-git)
+12. [Desenvolvimento orientado a IA](#desenvolvimento-orientado-a-ia)
+13. [Histórico](#histórico)
+
+## Funcionalidades
+
+- Quiz vocacional anônimo (sem cadastro), com perguntas sobre interesses e atividades.
+- Resultado com o perfil RIASEC do estudante e os cursos do CEUB com mais afinidade.
+- Resultado salvo como **PDF** e acessível por um **link compartilhável**.
+- Catálogo com os cursos de graduação do CEUB.
+- Painel administrativo (login de administrador com JWT) para gerenciar cursos e perguntas.
+
+## Tecnologias
+
+| Camada | Tecnologia | Motivo |
+|---|---|---|
+| Front-end | **React 19 + TypeScript**, Vite 8 | SPA rápida, tipada, build otimizado |
+| Estilo | **Tailwind CSS 4** | Mobile First com classes utilitárias, CSS final pequeno |
+| Rotas / dados | React Router, TanStack Query, Zod | Navegação, cache de requisições e validação de formulários |
+| Back-end | **NestJS 12** (Node.js 24 LTS + TypeScript) | Framework exigido pela disciplina; arquitetura modular |
+| API | REST + **Swagger/OpenAPI** | Documentação automática em `/api/docs` |
+| ORM / migrations | **Prisma 7** | Consultas tipadas e parametrizadas; migrations versionadas |
+| Banco de dados | **PostgreSQL** (Neon) | Relacional, gratuito e gerenciado na nuvem |
+| Autenticação | **JWT** + hash **bcrypt** | Login do administrador |
+| Testes | Vitest, Testing Library, Supertest, Playwright (E2E) | Unitários, integração e ponta a ponta |
+| CI/CD | GitHub Actions + deploy automático (Vercel e Render) | Todo push na `main` é testado e publicado |
+
+## Arquitetura e hospedagem
+
+```
+Navegador (celular / computador)
+        │ HTTPS
+        ▼
+Vercel ── serve o front-end React (CDN)
+        │ /api/*  → repassado (rewrite) para o Render
+        ▼
+Render ── API NestJS (Node.js 24)
+        │ Prisma (TLS)
+        ▼
+Neon ──── PostgreSQL gerenciado
+```
+
+- **Front-end na Vercel**: hospedagem estática com CDN e HTTPS automático.
+- **API no Render** (plano gratuito). Esse plano "adormece" o serviço após 15 min sem acesso; para evitar a espera de ~1 min ao acordar, um monitor (UptimeRobot) e um workflow do GitHub Actions (`keep-alive.yml`) acessam `/api/health` periodicamente.
+- **Mesma origem**: a Vercel repassa `/api/*` para o Render (`frontend/vercel.json`). Para o navegador, site e API estão no mesmo domínio — não há problema de CORS nem de cookies entre domínios.
+- **Banco no Neon**: PostgreSQL gratuito, com backups automáticos e conexão criptografada (`sslmode=require`).
+- Nenhum componente de produção roda em `localhost`; `localhost` é usado apenas durante o desenvolvimento.
+
+## Estrutura do repositório
+
+```
+quiz_vocacional_desweb/
+├── backend/                 API NestJS
+│   ├── prisma/
+│   │   ├── schema.prisma    modelo de dados (tabelas tbl_NNN_nome)
+│   │   └── migrations/      migrations SQL versionadas
+│   ├── src/
+│   │   ├── main.ts          inicialização: prefixo /api, helmet, validação, Swagger
+│   │   ├── app.module.ts    módulo raiz
+│   │   ├── prisma/          conexão com o banco (PrismaService)
+│   │   └── health/          GET /api/health
+│   └── test/                testes e2e da API
+├── frontend/                SPA React
+│   ├── src/                 páginas e componentes
+│   └── vercel.json          proxy /api → Render e cabeçalhos de segurança
+├── .github/workflows/       CI (testes) e keep-alive
+└── render.yaml              configuração da API no Render (Blueprint)
+```
+
+## Banco de dados
+
+PostgreSQL acessado pelo Prisma. As tabelas seguem o padrão exigido **`tbl` + número + nome**:
+
+| Tabela | Conteúdo |
+|---|---|
+| `tbl_001_administradores` | Administradores (e-mail único, senha em hash bcrypt) |
+| `tbl_002_areas` | Os 6 perfis RIASEC: Realista, Investigativo, Artístico, Social, Empreendedor, Convencional |
+| `tbl_003_cursos` | Cursos de graduação do CEUB (grau, duração, turnos, modalidade, link oficial) |
+| `tbl_004_curso_area` | Afinidade (peso 1–3) de cada curso com cada perfil |
+| `tbl_005_perguntas` | Perguntas do quiz |
+| `tbl_006_alternativas` | Alternativas; cada uma pontua um perfil RIASEC |
+| `tbl_007_resultados` | Resultados anônimos (UUID usado no link compartilhável) |
+| `tbl_008_respostas` | Respostas de cada resultado |
+
+**Como o resultado é calculado:** cada alternativa escolhida soma pontos em um perfil RIASEC. Os três perfis com maior pontuação formam o código do estudante (ex.: `ISA`), e os cursos são ordenados pela afinidade com esses perfis.
+
+## Segurança
+
+Baseada no **OWASP Top 10**:
+
+- **SQL Injection**: acesso ao banco só pelo Prisma (consultas parametrizadas).
+- **XSS**: o React escapa o conteúdo; cabeçalhos de segurança e CSP com `helmet` na API e na Vercel.
+- **CSRF**: autenticação por token JWT no cabeçalho `Authorization` (não por cookie de sessão).
+- **Validação de entrada**: `ValidationPipe` global com `whitelist` e `forbidNonWhitelisted` (campos não previstos são rejeitados).
+- **Senhas**: armazenadas só como hash bcrypt.
+- **HTTPS** em todos os serviços publicados.
+- **Segredos**: em variáveis de ambiente (painéis do Render/Vercel). O `.env` está no `.gitignore`; só o `.env.example` (sem valores reais) é versionado.
+- **Erros**: respostas não expõem detalhes internos (ex.: `/api/health` não mostra a mensagem do banco).
+- **LGPD**: o quiz é anônimo — nenhum dado pessoal do estudante é coletado.
+
+## Acessibilidade, Mobile First e performance
+
+- Layout pensado primeiro para celular e ampliado para telas maiores (Tailwind, breakpoints `sm:`/`md:`).
+- HTML semântico, `lang="pt-BR"`, textos alternativos, foco visível, navegação por teclado e contraste segundo a **WCAG 2.1 AA**.
+- Build do Vite com divisão de código; CSS final pequeno (Tailwind gera só as classes usadas).
+
+## Testes e integração contínua
+
+| Comando | Onde | O que testa |
+|---|---|---|
+| `npm test` | `backend/` | Testes unitários (Vitest) |
+| `npm run test:e2e` | `backend/` | Rotas da API de ponta a ponta (Supertest) |
+| `npm test` | `frontend/` | Componentes React (Vitest + Testing Library) |
+
+O workflow `.github/workflows/ci.yml` roda lint, build e testes do back-end e do front-end em todo push e Pull Request.
+
+## Como rodar localmente
+
+Pré-requisitos: **Node.js 24 LTS** e **Git**.
+
+```bash
+git clone https://github.com/mariagramosa/quiz_vocacional_desweb.git
+cd quiz_vocacional_desweb
+
+# API
+cd backend
+cp .env.example .env      # preencha DATABASE_URL (ex.: um branch de desenvolvimento no Neon)
+npm install
+npx prisma migrate deploy
+npm run start:dev         # http://localhost:3000/api/docs
+
+# Front-end (em outro terminal)
+cd frontend
+npm install
+npm run dev               # http://localhost:5173 (repassa /api para a porta 3000)
+```
+
+## Implantação (deploy)
+
+_Passo a passo detalhado será preenchido após o primeiro deploy._
+
+1. **Neon**: criar o projeto PostgreSQL e copiar a string de conexão.
+2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL`. A cada push na `main` o Render instala, compila, aplica as migrations e reinicia a API.
+3. **Vercel**: importar o repositório com *Root Directory* = `frontend` e colocar a URL do Render em `frontend/vercel.json`. A cada push na `main` o site é publicado.
+4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health` a cada 5–10 min.
+
+### Variáveis de ambiente
+
+| Variável | Onde | Descrição |
+|---|---|---|
+| `DATABASE_URL` | Render | String de conexão do Neon (`sslmode=require`) |
+| `NODE_VERSION` | Render | `24` |
+| `CORS_ORIGINS` | Render (opcional) | Só se o front chamar a API sem o proxy da Vercel |
+| `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health` usada pelo keep-alive |
+
+## Fluxo de trabalho no Git
+
+Duas pessoas trabalham no repositório, então:
+
+- A branch `main` é a versão publicada — **ninguém faz push direto nem `push --force` nela** depois do commit inicial.
+- Cada tarefa ganha uma branch (`feat/quiz`, `fix/layout-resultado`...) criada a partir da `main` atualizada (`git pull`).
+- A integração é feita por **Pull Request**, com o CI passando, e revisada pela outra pessoa.
+- Antes de abrir o PR: `git pull origin main` na sua branch para resolver conflitos localmente.
+
+## Desenvolvimento orientado a IA
+
+O projeto foi desenvolvido com apoio do **Claude Code** (Anthropic), conforme a proposta da disciplina:
+geração de estrutura inicial, revisão de arquitetura e segurança, escrita de testes e documentação.
+Todo código gerado é revisado e testado pela equipe antes de entrar na `main`.
+As *skills* oficiais do NestJS estão em `backend/.agents/skills/`.
+
+## Histórico
+
+| Data | Etapa |
+|---|---|
+| 30/11/2026 | Estrutura inicial: NestJS + Prisma + Swagger, React + Vite + Tailwind, CI e configuração de deploy |

@@ -1,0 +1,19 @@
+# Dependências e builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Segredos: nunca versionar
+.env
+.env.*
+!.env.example
+
+# Prisma Client gerado
+backend/src/generated/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.log
+.vercel
