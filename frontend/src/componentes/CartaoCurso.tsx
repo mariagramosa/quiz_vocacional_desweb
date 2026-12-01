@@ -7,7 +7,7 @@ export function CartaoCurso({ curso, afinidade }: { curso: Curso; afinidade?: nu
         <h3 className="text-lg font-semibold leading-snug text-marca">{curso.nome}</h3>
         {afinidade !== undefined && (
           <span className="shrink-0 rounded-full bg-marca-clara px-3 py-1 text-sm font-bold text-marca">
-            {afinidade}%<span className="sr-only"> de afinidade</span>
+            {afinidade}%<span className="sr-only">{' de afinidade'}</span>
           </span>
         )}
       </div>
@@ -36,7 +36,7 @@ export function CartaoCurso({ curso, afinidade }: { curso: Curso; afinidade?: nu
           rel="noopener noreferrer"
           className="mt-4 self-start font-semibold text-destaque underline-offset-4 hover:underline print:hidden"
         >
-          Página oficial do curso<span className="sr-only"> {curso.nome} (abre em nova aba)</span>
+          Página oficial do curso <span className="sr-only">{curso.nome} (abre em nova aba)</span>
           <span aria-hidden="true"> ↗</span>
         </a>
       )}

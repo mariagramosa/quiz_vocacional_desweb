@@ -39,7 +39,7 @@ Equipe: **Maria Rita** e **Cauã Cavalhieri**.
 - Resultado com o perfil RIASEC do estudante e os cursos do CEUB com mais afinidade.
 - Resultado salvo como **PDF** e acessível por um **link compartilhável**.
 - Catálogo com os cursos de graduação do CEUB.
-- Painel administrativo (login de administrador com JWT) para gerenciar cursos e perguntas.
+- Painel administrativo (`/admin`, login com JWT) com resumo de uso, cadastro/edição de cursos e de perguntas.
 
 ## Tecnologias
 
@@ -52,7 +52,7 @@ Equipe: **Maria Rita** e **Cauã Cavalhieri**.
 | API | REST + **Swagger/OpenAPI** | Documentação automática em `/api/docs` |
 | ORM / migrations | **Prisma 7** | Consultas tipadas e parametrizadas; migrations versionadas |
 | Banco de dados | **PostgreSQL** (Neon) | Relacional, gratuito e gerenciado na nuvem |
-| Autenticação | **JWT** + hash **bcrypt** | Login do administrador |
+| Autenticação | **JWT** (HS256) + hash de senha **scrypt**, com `@nestjs/authentication` | Login do administrador; pacote oficial do NestJS |
 | Testes | Vitest, Testing Library, Supertest, Playwright (E2E) | Unitários, integração e ponta a ponta |
 | CI/CD | GitHub Actions + deploy automático (Vercel e Render) | Todo push na `main` é testado e publicado |
 
@@ -93,11 +93,14 @@ quiz_vocacional_desweb/
 │   │   ├── prisma/          conexão com o banco (PrismaService)
 │   │   ├── health/          GET /api/health
 │   │   ├── cursos/          GET /api/cursos
-│   │   └── quiz/            perguntas, cálculo RIASEC (pontuacao.ts) e resultados
+│   │   ├── quiz/            perguntas, cálculo RIASEC (pontuacao.ts) e resultados
+│   │   ├── auth/            login do administrador (JWT) e verificação do token
+│   │   └── admin/           rotas do painel: resumo, cursos e perguntas
 │   └── test/                testes e2e da API
 ├── frontend/                SPA React
 │   ├── src/
 │   │   ├── paginas/         Início, Quiz, Resultado, Cursos, 404
+│   │   ├── admin/           login e painel do administrador
 │   │   ├── componentes/     Layout, cartão de curso, estados de carregando/erro
 │   │   └── api.ts           chamadas à API
 │   └── vercel.json          proxy /api → Render e cabeçalhos de segurança
@@ -111,7 +114,7 @@ PostgreSQL acessado pelo Prisma. As tabelas seguem o padrão exigido **`tbl` + n
 
 | Tabela | Conteúdo |
 |---|---|
-| `tbl_001_administradores` | Administradores (e-mail único, senha em hash bcrypt) |
+| `tbl_001_administradores` | Administradores (e-mail único, senha em hash scrypt) |
 | `tbl_002_areas` | Os 6 perfis RIASEC: Realista, Investigativo, Artístico, Social, Empreendedor, Convencional |
 | `tbl_003_cursos` | Cursos de graduação do CEUB (grau, duração, turnos, modalidade, link oficial) |
 | `tbl_004_curso_area` | Afinidade (peso 1–3) de cada curso com cada perfil |
@@ -141,8 +144,17 @@ Documentação interativa completa em `/api/docs` (Swagger).
 | GET | `/api/quiz/perguntas` | Perguntas e alternativas (sem revelar o perfil de cada alternativa) | 200 |
 | POST | `/api/resultados` | Envia as respostas; calcula e salva o resultado anônimo | 201, 400, 429 |
 | GET | `/api/resultados/:id` | Resultado salvo (link compartilhável) | 200, 400, 404 |
+| POST | `/api/auth/login` | Login do administrador; devolve um JWT válido por 1 h | 200, 400, 401, 429 |
+| GET | `/api/auth/eu` | Administrador do token 🔒 | 200, 401 |
+| GET | `/api/admin/resumo` | Quizzes respondidos e perfis mais comuns 🔒 | 200, 401 |
+| GET, POST | `/api/admin/cursos` | Lista todos (inclusive inativos) / cadastra 🔒 | 200, 201, 400, 401, 409 |
+| PUT, DELETE | `/api/admin/cursos/:id` | Edita / exclui 🔒 | 200, 204, 400, 401, 404, 409 |
+| GET, POST | `/api/admin/perguntas` | Lista todas / cadastra (6 alternativas, uma por perfil) 🔒 | 200, 201, 400, 401 |
+| PUT, DELETE | `/api/admin/perguntas/:id` | Edita / exclui (só se nunca respondida; senão, desative) 🔒 | 200, 204, 400, 401, 404, 409 |
 
-Limite de requisições (`@nestjs/throttler`): 120 por minuto por IP; 20 por minuto no envio de respostas.
+🔒 = exige o cabeçalho `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize** com o token do login.
+
+Limite de requisições (`@nestjs/throttler`): 120 por minuto por IP; 20 por minuto no envio de respostas; **5 por minuto no login** (contra força bruta).
 
 ## Segurança
 
@@ -150,10 +162,12 @@ Baseada no **OWASP Top 10**:
 
 - **SQL Injection**: acesso ao banco só pelo Prisma (consultas parametrizadas).
 - **XSS**: o React escapa o conteúdo; cabeçalhos de segurança e CSP com `helmet` na API e na Vercel.
-- **CSRF**: autenticação por token JWT no cabeçalho `Authorization` (não por cookie de sessão).
+- **Autenticação** (`@nestjs/authentication`): guard global — toda rota exige JWT, exceto as marcadas com `@Public()` (quiz, cursos, health, login). O token é assinado com `JWT_SECRET` (mínimo de 32 bytes, gerado pelo Render), vale 1 h e o administrador é recarregado do banco a cada requisição (removido = token sem efeito na hora).
+- **Login**: mesma resposta e mesmo tempo para e-mail inexistente e senha errada (não revela quais e-mails existem); 5 tentativas por minuto por IP.
+- **CSRF**: autenticação por token JWT no cabeçalho `Authorization` (não por cookie de sessão). No navegador, o token fica no `sessionStorage` da aba e some ao fechá-la.
 - **Validação de entrada**: `ValidationPipe` global com `whitelist` e `forbidNonWhitelisted` (campos não previstos são rejeitados); IDs de resultado validados como UUID; respostas conferidas contra as perguntas do banco.
 - **Abuso / força bruta**: limite de requisições por IP (`@nestjs/throttler`), com o IP real do visitante lido do proxy (`trust proxy`).
-- **Senhas**: armazenadas só como hash bcrypt.
+- **Senhas**: armazenadas só como hash **scrypt** (algoritmo recomendado pela OWASP, com sal aleatório). Nenhuma senha fica no código: o primeiro administrador vem das variáveis `ADMIN_*`.
 - **HTTPS** em todos os serviços publicados.
 - **Segredos**: em variáveis de ambiente (painéis do Render/Vercel). O `.env` está no `.gitignore`; só o `.env.example` (sem valores reais) é versionado.
 - **Erros**: respostas não expõem detalhes internos (ex.: `/api/health` não mostra a mensagem do banco).
@@ -171,7 +185,7 @@ Baseada no **OWASP Top 10**:
 |---|---|---|
 | `npm test` | `backend/` | Testes unitários (Vitest) |
 | `npm run test:e2e` | `backend/` | Rotas da API de ponta a ponta (Supertest) |
-| `npm test` | `frontend/` | Telas React: quiz completo, resultado, filtros do catálogo, erros (Vitest + Testing Library) |
+| `npm test` | `frontend/` | Telas React: quiz completo, resultado, filtros do catálogo, login e painel do admin, erros (Vitest + Testing Library) |
 
 O workflow `.github/workflows/ci.yml` roda lint, build e testes do back-end e do front-end em todo push e Pull Request.
 
@@ -188,7 +202,7 @@ cd backend
 cp .env.example .env      # preencha DATABASE_URL (veja abaixo)
 npm install
 npx prisma migrate deploy # cria as tabelas
-npm run db:seed           # carrega perfis, cursos e perguntas
+npm run db:seed           # carrega perfis, cursos, perguntas e o admin (ADMIN_* do .env)
 npm run start:dev         # http://localhost:3000/api/docs
 
 # Front-end (em outro terminal)
@@ -204,7 +218,7 @@ npm run dev               # http://localhost:5173 (repassa /api para a porta 300
 _Passo a passo detalhado será preenchido após o primeiro deploy._
 
 1. **Neon**: criar o projeto PostgreSQL e copiar a string de conexão.
-2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL`. A cada push na `main` o Render instala, compila, aplica as migrations, roda o seed e reinicia a API.
+2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL` e as variáveis `ADMIN_*` (o `JWT_SECRET` é gerado sozinho). A cada push na `main` o Render instala, compila, aplica as migrations, roda o seed e reinicia a API.
 3. **Vercel**: importar o repositório com *Root Directory* = `frontend` e colocar a URL do Render em `frontend/vercel.json`. A cada push na `main` o site é publicado.
 4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health` a cada 5–10 min.
 
@@ -214,6 +228,8 @@ _Passo a passo detalhado será preenchido após o primeiro deploy._
 |---|---|---|
 | `DATABASE_URL` | Render | String de conexão do Neon (`sslmode=require`) |
 | `NODE_VERSION` | Render | `24` |
+| `JWT_SECRET` | Render (gerado automaticamente) | Chave que assina os JWT; no mínimo 32 bytes |
+| `ADMIN_EMAIL`, `ADMIN_NOME`, `ADMIN_SENHA` | Render | Primeiro administrador, criado pelo seed se não existir (senha com 12+ caracteres) |
 | `CORS_ORIGINS` | Render (opcional) | Só se o front chamar a API sem o proxy da Vercel |
 | `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health` usada pelo keep-alive |
 
@@ -239,3 +255,4 @@ As *skills* oficiais do NestJS estão em `backend/.agents/skills/`.
 |---|---|
 | 30/11/2026 | Estrutura inicial: NestJS + Prisma + Swagger, React + Vite + Tailwind, CI e configuração de deploy |
 | 30/11/2026 | Quiz completo: dados dos 24 cursos presenciais, 12 perguntas RIASEC, rotas de cursos/quiz/resultados com limite de requisições, telas de início, quiz, resultado (PDF e link) e catálogo; testes unitários, e2e e de telas |
+| 30/11/2026 | Administrador: login com JWT (`@nestjs/authentication`, senha em scrypt, limite de tentativas), painel com resumo e cadastro de cursos e perguntas; testes de autenticação |

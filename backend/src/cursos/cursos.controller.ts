@@ -1,9 +1,11 @@
+import { Public } from '@nestjs/authentication';
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CursoDto } from './curso.dto.js';
 import { CursosService } from './cursos.service.js';
 
 @ApiTags('cursos')
+@Public() // rota aberta: o quiz é anônimo
 @Controller('cursos')
 export class CursosController {
   constructor(private readonly cursos: CursosService) {}

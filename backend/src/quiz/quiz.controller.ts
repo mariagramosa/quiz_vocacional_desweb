@@ -1,3 +1,4 @@
+import { Public } from '@nestjs/authentication';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -18,6 +19,7 @@ import {
 import { QuizService } from './quiz.service.js';
 
 @ApiTags('quiz')
+@Public() // rota aberta: o quiz é anônimo
 @Controller()
 export class QuizController {
   constructor(private readonly quiz: QuizService) {}

@@ -21,4 +21,14 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
+        sync: false
+      # O Render gera uma chave aleatória forte para assinar os JWT.
+      - key: JWT_SECRET
+        generateValue: true
+      # Primeiro administrador (preenchidos no painel; nunca no repositório).
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NOME
+        sync: false
+      - key: ADMIN_SENHA
         sync: false # valor secreto: preenchido no painel do Render (string do Neon)

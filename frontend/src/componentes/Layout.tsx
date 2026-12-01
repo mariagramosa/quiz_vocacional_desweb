@@ -66,7 +66,12 @@ export function Layout() {
             Projeto acadêmico da disciplina Desenvolvimento Web (CEUB). Não é um site oficial do
             CEUB: confirme turnos, campus e formas de ingresso na página oficial de cada curso.
           </p>
-          <p className="mt-1">Quiz anônimo: nenhum dado pessoal é coletado.</p>
+          <p className="mt-1">
+            Quiz anônimo: nenhum dado pessoal é coletado. ·{' '}
+            <NavLink to="/admin/login" className="underline-offset-4 hover:underline">
+              Área do administrador
+            </NavLink>
+          </p>
         </div>
       </footer>
     </div>

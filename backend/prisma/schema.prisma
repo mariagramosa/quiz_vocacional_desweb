@@ -14,7 +14,7 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Únicos usuários com login: administradores do conteúdo (senha guardada como hash bcrypt).
+/// Únicos usuários com login: administradores do conteúdo (senha guardada como hash scrypt).
 model Administrador {
   id        Int      @id @default(autoincrement())
   nome      String   @db.VarChar(120)

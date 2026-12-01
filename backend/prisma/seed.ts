@@ -4,6 +4,7 @@
 // - Perguntas: criadas só se o banco ainda não tiver nenhuma, para não apagar
 //   alternativas já usadas em resultados salvos.
 import 'dotenv/config';
+import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { AREAS, CURSOS, PERGUNTAS, type CodigoArea } from './dados.js';
@@ -68,6 +69,38 @@ async function main() {
     `Seed concluído: ${AREAS.length} áreas, ${CURSOS.length} cursos, ` +
       (totalPerguntas === 0 ? `${PERGUNTAS.length} perguntas criadas.` : `perguntas mantidas (${totalPerguntas}).`),
   );
+
+  await criarAdministrador();
+}
+
+/**
+ * Cria o primeiro administrador a partir das variáveis ADMIN_EMAIL, ADMIN_NOME e
+ * ADMIN_SENHA (definidas no painel do Render ou no .env local; nunca no código).
+ * Se o e-mail já existir, nada muda (a senha não é sobrescrita).
+ */
+async function criarAdministrador() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const senha = process.env.ADMIN_SENHA;
+  if (!email || !senha) {
+    console.log('Administrador: ADMIN_EMAIL/ADMIN_SENHA não definidos, nenhum criado.');
+    return;
+  }
+  if (senha.length < 12) {
+    throw new Error('ADMIN_SENHA precisa ter pelo menos 12 caracteres.');
+  }
+  const existente = await prisma.administrador.findUnique({ where: { email } });
+  if (existente) {
+    console.log('Administrador: já existe, mantido.');
+    return;
+  }
+  await prisma.administrador.create({
+    data: {
+      email,
+      nome: process.env.ADMIN_NOME?.trim() || 'Administrador',
+      senhaHash: await new PasswordHasher().hash(senha),
+    },
+  });
+  console.log('Administrador: criado.');
 }
 
 try {
