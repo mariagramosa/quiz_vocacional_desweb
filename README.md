@@ -103,6 +103,7 @@ quiz_vocacional_desweb/
 │   │   ├── admin/           login e painel do administrador
 │   │   ├── componentes/     Layout, cartão de curso, estados de carregando/erro
 │   │   └── api.ts           chamadas à API
+│   ├── e2e/                 testes E2E (Playwright + axe-core)
 │   └── vercel.json          proxy /api → Render e cabeçalhos de segurança
 ├── .github/workflows/       CI (testes) e keep-alive
 └── render.yaml              configuração da API no Render (Blueprint)
@@ -176,7 +177,8 @@ Baseada no **OWASP Top 10**:
 ## Acessibilidade, Mobile First e performance
 
 - Layout pensado primeiro para celular e ampliado para telas maiores (Tailwind, breakpoints `sm:`/`md:`).
-- HTML semântico, `lang="pt-BR"`, textos alternativos, foco visível, navegação por teclado e contraste segundo a **WCAG 2.1 AA**.
+- HTML semântico, `lang="pt-BR"`, link "Pular para o conteúdo", foco visível, navegação por teclado (o foco vai para o enunciado a cada pergunta), `role="status"`/`alert` para leitores de tela e contraste segundo a **WCAG 2.1 AA** — conferido automaticamente pelo axe-core nos testes E2E, no desktop e no celular.
+- Respeita `prefers-reduced-motion` (sem animações para quem pede).
 - Build do Vite com divisão de código; CSS final pequeno (Tailwind gera só as classes usadas).
 
 ## Testes e integração contínua
@@ -186,8 +188,15 @@ Baseada no **OWASP Top 10**:
 | `npm test` | `backend/` | Testes unitários (Vitest) |
 | `npm run test:e2e` | `backend/` | Rotas da API de ponta a ponta (Supertest) |
 | `npm test` | `frontend/` | Telas React: quiz completo, resultado, filtros do catálogo, login e painel do admin, erros (Vitest + Testing Library) |
+| `npm run test:e2e` | `frontend/` | **E2E com Playwright**: sobe a API real + banco PostgreSQL + site compilado e testa no navegador (desktop e celular Pixel 7): quiz completo, link do resultado, andamento salvo, uso só com teclado, catálogo, 404, login/painel/sair do admin e **acessibilidade WCAG 2.1 AA com axe-core** em todas as páginas |
 
-O workflow `.github/workflows/ci.yml` roda lint, build e testes do back-end e do front-end em todo push e Pull Request.
+O workflow `.github/workflows/ci.yml` roda em todo push e Pull Request:
+
+1. **Back-end**: lint, build, testes unitários e e2e da API.
+2. **Front-end**: lint, testes de componentes e build.
+3. **E2E**: cria um PostgreSQL 17 descartável, aplica as migrations, roda o seed e executa o Playwright (desktop e celular). Se falhar, o relatório com capturas de tela fica disponível como artefato do job.
+
+Para rodar o E2E localmente: com o banco ligado e `backend/.env` preenchido (incluindo `ADMIN_EMAIL`/`ADMIN_SENHA`), execute uma vez `npx playwright install chromium` e depois `npm run test:e2e` em `frontend/`.
 
 ## Como rodar localmente
 
@@ -256,3 +265,4 @@ As *skills* oficiais do NestJS estão em `backend/.agents/skills/`.
 | 30/11/2026 | Estrutura inicial: NestJS + Prisma + Swagger, React + Vite + Tailwind, CI e configuração de deploy |
 | 30/11/2026 | Quiz completo: dados dos 24 cursos presenciais, 12 perguntas RIASEC, rotas de cursos/quiz/resultados com limite de requisições, telas de início, quiz, resultado (PDF e link) e catálogo; testes unitários, e2e e de telas |
 | 30/11/2026 | Administrador: login com JWT (`@nestjs/authentication`, senha em scrypt, limite de tentativas), painel com resumo e cadastro de cursos e perguntas; testes de autenticação |
+| 30/11/2026 | Testes E2E com Playwright (desktop e celular) e acessibilidade com axe-core; job E2E no CI com PostgreSQL |

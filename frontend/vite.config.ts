@@ -13,6 +13,12 @@ export default defineConfig({
       '/api': 'http://localhost:3000',
     },
   },
+  // `npm run preview` (site compilado, usado nos testes E2E) faz o mesmo repasse.
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
