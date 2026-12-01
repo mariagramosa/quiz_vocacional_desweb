@@ -30,7 +30,7 @@ Equipe: **Maria Rita** e **Cauã Cavalhieri**.
 9. [Como rodar localmente](#como-rodar-localmente)
 10. [Implantação (deploy)](#implantação-deploy)
 11. [Fluxo de trabalho no Git](#fluxo-de-trabalho-no-git)
-12. [Desenvolvimento orientado a IA](#desenvolvimento-orientado-a-ia)
+12. [Skills](#skills)
 13. [Histórico](#histórico)
 
 ## Funcionalidades
@@ -251,12 +251,10 @@ Duas pessoas trabalham no repositório, então:
 - A integração é feita por **Pull Request**, com o CI passando, e revisada pela outra pessoa.
 - Antes de abrir o PR: `git pull origin main` na sua branch para resolver conflitos localmente.
 
-## Desenvolvimento orientado a IA
+## Skills
 
-O projeto foi desenvolvido com apoio do **Claude Code** (Anthropic), conforme a proposta da disciplina:
-geração de estrutura inicial, revisão de arquitetura e segurança, escrita de testes e documentação.
-Todo código gerado é revisado e testado pela equipe antes de entrar na `main`.
-As *skills* oficiais do NestJS estão em `backend/.agents/skills/`.
+Conforme a proposta da disciplina, o back-end usa as *skills* oficiais do NestJS (pacote `@nestjs/skills`),
+em `backend/.claude/skills/`: guias de boas práticas para rotas, autenticação, banco de dados, testes e produção.
 
 ## Histórico
 
