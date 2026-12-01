@@ -9,7 +9,9 @@ services:
     rootDir: backend
     branch: main
     # As migrations rodam no build porque o plano gratuito não tem "pre-deploy command".
-    buildCommand: npm ci && npm run build && npx prisma migrate deploy
+    # --include=dev: com NODE_ENV=production o npm pularia as ferramentas de build (Nest CLI, Prisma, TypeScript).
+    # O seed só cria/atualiza dados (pode rodar a cada deploy sem duplicar).
+    buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy && npm run db:seed
     startCommand: npm run start:prod
     healthCheckPath: /api/health
     autoDeploy: true

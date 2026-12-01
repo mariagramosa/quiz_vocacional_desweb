@@ -47,6 +47,7 @@ model Curso {
   grau             String      @db.VarChar(40)
   duracaoSemestres Int         @map("duracao_semestres")
   turnos           String      @db.VarChar(80)
+  campus           String      @db.VarChar(80)
   modalidade       String      @db.VarChar(40)
   linkOficial      String?     @map("link_oficial") @db.VarChar(300)
   ativo            Boolean     @default(true)
@@ -67,6 +68,7 @@ model CursoArea {
   @@map("tbl_004_curso_area")
 }
 
+/// Perguntas do quiz; cada uma tem 6 alternativas, uma para cada perfil RIASEC.
 model Pergunta {
   id           Int           @id @default(autoincrement())
   enunciado    String

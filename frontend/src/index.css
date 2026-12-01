@@ -2,10 +2,58 @@
 
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Contraste conferido para WCAG AA sobre fundo branco. */
   --color-marca: #4b0f4f;
-  --color-destaque: #e0007a;
+  --color-marca-clara: #f5ebf6;
+  --color-destaque: #c2006a;
+  --color-fundo: #faf8fb;
+  --color-texto: #1f1a24;
+  --color-texto-suave: #575060;
+  --color-borda: #e4dce8;
 }
 
 html {
   font-family: var(--font-sans);
+}
+
+@layer components {
+  .botao-primario {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-destaque px-5 py-3 font-semibold text-white shadow-sm transition-colors hover:bg-[#9e0057] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .botao-secundario {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-marca/30 bg-white px-5 py-3 font-semibold text-marca transition-colors hover:bg-marca-clara disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
+
+/* Foco sempre visível para quem navega pelo teclado. */
+:focus-visible {
+  outline: 3px solid var(--color-destaque);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Impressão / "Salvar como PDF" do resultado. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: white;
+  }
+  .cartao-impressao {
+    break-inside: avoid;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

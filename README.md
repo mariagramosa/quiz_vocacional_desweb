@@ -84,15 +84,22 @@ quiz_vocacional_desweb/
 ├── backend/                 API NestJS
 │   ├── prisma/
 │   │   ├── schema.prisma    modelo de dados (tabelas tbl_NNN_nome)
-│   │   └── migrations/      migrations SQL versionadas
+│   │   ├── migrations/      migrations SQL versionadas
+│   │   ├── dados.ts         dados iniciais: perfis RIASEC, 24 cursos, 12 perguntas
+│   │   └── seed.ts          carga dos dados iniciais (npm run db:seed)
 │   ├── src/
 │   │   ├── main.ts          inicialização: prefixo /api, helmet, validação, Swagger
-│   │   ├── app.module.ts    módulo raiz
+│   │   ├── app.module.ts    módulo raiz (+ limite de requisições)
 │   │   ├── prisma/          conexão com o banco (PrismaService)
-│   │   └── health/          GET /api/health
+│   │   ├── health/          GET /api/health
+│   │   ├── cursos/          GET /api/cursos
+│   │   └── quiz/            perguntas, cálculo RIASEC (pontuacao.ts) e resultados
 │   └── test/                testes e2e da API
 ├── frontend/                SPA React
-│   ├── src/                 páginas e componentes
+│   ├── src/
+│   │   ├── paginas/         Início, Quiz, Resultado, Cursos, 404
+│   │   ├── componentes/     Layout, cartão de curso, estados de carregando/erro
+│   │   └── api.ts           chamadas à API
 │   └── vercel.json          proxy /api → Render e cabeçalhos de segurança
 ├── .github/workflows/       CI (testes) e keep-alive
 └── render.yaml              configuração da API no Render (Blueprint)
@@ -113,7 +120,29 @@ PostgreSQL acessado pelo Prisma. As tabelas seguem o padrão exigido **`tbl` + n
 | `tbl_007_resultados` | Resultados anônimos (UUID usado no link compartilhável) |
 | `tbl_008_respostas` | Respostas de cada resultado |
 
-**Como o resultado é calculado:** cada alternativa escolhida soma pontos em um perfil RIASEC. Os três perfis com maior pontuação formam o código do estudante (ex.: `ISA`), e os cursos são ordenados pela afinidade com esses perfis.
+**Como o resultado é calculado** (`backend/src/quiz/pontuacao.ts`):
+
+1. O quiz tem 12 perguntas; cada uma tem 6 alternativas, uma para cada perfil RIASEC (a ordem muda a cada pergunta).
+2. Cada alternativa escolhida soma 1 ponto no seu perfil (0 a 12 pontos por perfil).
+3. Os até 3 perfis com mais pontos formam o código do estudante (ex.: `ISA`); empates seguem a ordem R-I-A-S-E-C.
+4. Cada curso tem perfis com peso de 1 a 3. A **afinidade** (0–100%) é a média dos pontos do estudante nesses perfis, ponderada pelo peso, em relação ao perfil mais forte dele. O resultado mostra os 6 cursos com maior afinidade.
+
+**Dados iniciais** (`backend/prisma/dados.ts`): 24 cursos presenciais do CEUB com grau, duração, turnos e campus conferidos nas páginas oficiais em 30/11/2026; descrições, pesos RIASEC e perguntas escritos pela equipe. O seed (`npm run db:seed`) pode rodar várias vezes sem duplicar: atualiza áreas e cursos e só cria perguntas se o banco não tiver nenhuma.
+
+## Rotas da API
+
+Documentação interativa completa em `/api/docs` (Swagger).
+
+| Método | Rota | Descrição | Respostas |
+|---|---|---|---|
+| GET | `/api/health` | API e banco funcionando? | 200, 503 |
+| GET | `/api/cursos` | Cursos ativos com seus perfis RIASEC | 200 |
+| GET | `/api/cursos/:slug` | Um curso | 200, 404 |
+| GET | `/api/quiz/perguntas` | Perguntas e alternativas (sem revelar o perfil de cada alternativa) | 200 |
+| POST | `/api/resultados` | Envia as respostas; calcula e salva o resultado anônimo | 201, 400, 429 |
+| GET | `/api/resultados/:id` | Resultado salvo (link compartilhável) | 200, 400, 404 |
+
+Limite de requisições (`@nestjs/throttler`): 120 por minuto por IP; 20 por minuto no envio de respostas.
 
 ## Segurança
 
@@ -122,7 +151,8 @@ Baseada no **OWASP Top 10**:
 - **SQL Injection**: acesso ao banco só pelo Prisma (consultas parametrizadas).
 - **XSS**: o React escapa o conteúdo; cabeçalhos de segurança e CSP com `helmet` na API e na Vercel.
 - **CSRF**: autenticação por token JWT no cabeçalho `Authorization` (não por cookie de sessão).
-- **Validação de entrada**: `ValidationPipe` global com `whitelist` e `forbidNonWhitelisted` (campos não previstos são rejeitados).
+- **Validação de entrada**: `ValidationPipe` global com `whitelist` e `forbidNonWhitelisted` (campos não previstos são rejeitados); IDs de resultado validados como UUID; respostas conferidas contra as perguntas do banco.
+- **Abuso / força bruta**: limite de requisições por IP (`@nestjs/throttler`), com o IP real do visitante lido do proxy (`trust proxy`).
 - **Senhas**: armazenadas só como hash bcrypt.
 - **HTTPS** em todos os serviços publicados.
 - **Segredos**: em variáveis de ambiente (painéis do Render/Vercel). O `.env` está no `.gitignore`; só o `.env.example` (sem valores reais) é versionado.
@@ -141,7 +171,7 @@ Baseada no **OWASP Top 10**:
 |---|---|---|
 | `npm test` | `backend/` | Testes unitários (Vitest) |
 | `npm run test:e2e` | `backend/` | Rotas da API de ponta a ponta (Supertest) |
-| `npm test` | `frontend/` | Componentes React (Vitest + Testing Library) |
+| `npm test` | `frontend/` | Telas React: quiz completo, resultado, filtros do catálogo, erros (Vitest + Testing Library) |
 
 O workflow `.github/workflows/ci.yml` roda lint, build e testes do back-end e do front-end em todo push e Pull Request.
 
@@ -155,9 +185,10 @@ cd quiz_vocacional_desweb
 
 # API
 cd backend
-cp .env.example .env      # preencha DATABASE_URL (ex.: um branch de desenvolvimento no Neon)
+cp .env.example .env      # preencha DATABASE_URL (veja abaixo)
 npm install
-npx prisma migrate deploy
+npx prisma migrate deploy # cria as tabelas
+npm run db:seed           # carrega perfis, cursos e perguntas
 npm run start:dev         # http://localhost:3000/api/docs
 
 # Front-end (em outro terminal)
@@ -166,12 +197,14 @@ npm install
 npm run dev               # http://localhost:5173 (repassa /api para a porta 3000)
 ```
 
+**Banco para desenvolvimento**: use um *branch* de desenvolvimento no Neon ou um PostgreSQL local sem Docker com `npx prisma dev --name quiz-vocacional --detach` (dentro de `backend/`). Esse comando mostra uma URL `postgres://...` para colocar em `DATABASE_URL`; `npx prisma dev stop quiz-vocacional` desliga o banco.
+
 ## Implantação (deploy)
 
 _Passo a passo detalhado será preenchido após o primeiro deploy._
 
 1. **Neon**: criar o projeto PostgreSQL e copiar a string de conexão.
-2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL`. A cada push na `main` o Render instala, compila, aplica as migrations e reinicia a API.
+2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL`. A cada push na `main` o Render instala, compila, aplica as migrations, roda o seed e reinicia a API.
 3. **Vercel**: importar o repositório com *Root Directory* = `frontend` e colocar a URL do Render em `frontend/vercel.json`. A cada push na `main` o site é publicado.
 4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health` a cada 5–10 min.
 
@@ -205,3 +238,4 @@ As *skills* oficiais do NestJS estão em `backend/.agents/skills/`.
 | Data | Etapa |
 |---|---|
 | 30/11/2026 | Estrutura inicial: NestJS + Prisma + Swagger, React + Vite + Tailwind, CI e configuração de deploy |
+| 30/11/2026 | Quiz completo: dados dos 24 cursos presenciais, 12 perguntas RIASEC, rotas de cursos/quiz/resultados com limite de requisições, telas de início, quiz, resultado (PDF e link) e catálogo; testes unitários, e2e e de telas |

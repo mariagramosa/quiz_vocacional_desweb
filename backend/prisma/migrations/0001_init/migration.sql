@@ -31,6 +31,7 @@ CREATE TABLE "tbl_003_cursos" (
     "grau" VARCHAR(40) NOT NULL,
     "duracao_semestres" INTEGER NOT NULL,
     "turnos" VARCHAR(80) NOT NULL,
+    "campus" VARCHAR(80) NOT NULL,
     "modalidade" VARCHAR(40) NOT NULL,
     "link_oficial" VARCHAR(300),
     "ativo" BOOLEAN NOT NULL DEFAULT true,

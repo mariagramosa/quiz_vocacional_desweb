@@ -34,6 +34,24 @@ describe('API (e2e)', () => {
     expect(resposta.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('POST /api/resultados rejeita corpo inválido com 400', async () => {
+    const servidor = app.getHttpServer();
+    await request(servidor).post('/api/resultados').send({}).expect(400);
+    await request(servidor)
+      .post('/api/resultados')
+      .send({ respostas: [{ perguntaId: 'um', alternativaId: 2 }] })
+      .expect(400);
+    // Campo não previsto no DTO é recusado (proteção contra mass assignment).
+    await request(servidor)
+      .post('/api/resultados')
+      .send({ respostas: [{ perguntaId: 1, alternativaId: 2 }], codigoPerfil: 'RRR' })
+      .expect(400);
+  });
+
+  it('GET /api/resultados/:id exige UUID', () => {
+    return request(app.getHttpServer()).get('/api/resultados/123').expect(400);
+  });
+
   afterEach(async () => {
     await app.close();
   });
