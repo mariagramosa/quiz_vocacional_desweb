@@ -20,6 +20,7 @@ services:
         value: "24"
       - key: NODE_ENV
         value: production
+      # String de conexão do Neon (preenchida no painel do Render).
       - key: DATABASE_URL
         sync: false
       # O Render gera uma chave aleatória forte para assinar os JWT.
@@ -31,4 +32,4 @@ services:
       - key: ADMIN_NOME
         sync: false
       - key: ADMIN_SENHA
-        sync: false # valor secreto: preenchido no painel do Render (string do Neon)
+        sync: false
