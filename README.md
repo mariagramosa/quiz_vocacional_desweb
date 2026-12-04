@@ -237,10 +237,11 @@ Publicado em 04/12/2026. Como foi feito:
    - Build: `npm ci --include=dev && npm run build && npx prisma migrate deploy && npm run db:seed` (instala, compila, aplica as migrations e carrega/atualiza os dados).
    - Start: `npm run start:prod`. Health Check Path: `/api/health/ping`.
    - Variáveis da tabela abaixo; o `JWT_SECRET` foi gerado pelo botão *Generate* do Render.
-   - **Atualizar a API**: depois do merge na `main`, *Manual Deploy → Deploy latest commit* no painel do Render.
+   - Em *Settings → Deploy Hook*, a URL secreta do hook foi guardada no segredo `RENDER_DEPLOY_HOOK` do GitHub.
 3. **Vercel** (site): projeto `quiz-vocacional-ceub`, publicado com a CLI oficial a partir da pasta `frontend` (o `frontend/vercel.json` repassa `/api/*` para o Render e define os cabeçalhos de segurança).
-   - **Atualizar o site**: na `main` atualizada, dentro de `frontend/`: `npx vercel deploy --prod`.
-4. **UptimeRobot**: monitor HTTP em `https://quiz-vocacional-ceub.vercel.app/api/health/ping` a cada 5 min, para a API não adormecer. O workflow `keep-alive.yml` faz o mesmo como reserva quando a variável `HEALTH_URL` está definida no repositório.
+   - Um token da Vercel (*Account Settings → Tokens*) foi guardado no segredo `VERCEL_TOKEN` do GitHub.
+4. **Deploy automático** ([`deploy.yml`](.github/workflows/deploy.yml)): a cada merge na `main`, quando o CI passa, o GitHub Actions dispara o deploy da API no Render (pelo Deploy Hook) e publica o site na Vercel (pela CLI). Também pode ser rodado à mão em *Actions → Deploy → Run workflow*.
+5. **UptimeRobot**: monitor HTTP em `https://quiz-vocacional-ceub.vercel.app/api/health/ping` a cada 5 min, para a API não adormecer. O workflow `keep-alive.yml` faz o mesmo como reserva quando a variável `HEALTH_URL` está definida no repositório.
 
 ### Variáveis de ambiente
 
@@ -252,6 +253,7 @@ Publicado em 04/12/2026. Como foi feito:
 | `JWT_SECRET` | Render (gerado automaticamente) | Chave que assina os JWT; no mínimo 32 bytes |
 | `ADMIN_EMAIL`, `ADMIN_NOME`, `ADMIN_SENHA` | Render | Primeiro administrador, criado pelo seed se não existir (senha com 12+ caracteres) |
 | `CORS_ORIGINS` | Render (opcional) | Só se o front chamar a API sem o proxy da Vercel |
+| `RENDER_DEPLOY_HOOK`, `VERCEL_TOKEN` | GitHub (segredos do repositório) | Usados pelo deploy automático (`deploy.yml`) |
 | `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health/ping` usada pelo keep-alive |
 
 ## Fluxo de trabalho no Git
