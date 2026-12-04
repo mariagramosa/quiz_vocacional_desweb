@@ -8,7 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [1.1.0] - 04/12/2026 - Revisão geral
 
 Melhorias encontradas no check-up de critérios da disciplina (branch `melhorias/checkup`).
-A *tag* `v1.1.0` é criada no commit de merge deste Pull Request na `main`.
+Entrou na `main` pelo Pull Request #4; a *tag* `v1.1.0` marca o commit do merge.
 
 ### Adicionado
 - Content-Security-Policy, `Permissions-Policy` e `Cross-Origin-Opener-Policy` no site (`frontend/vercel.json`); o `vite preview` usa os mesmos cabeçalhos.
@@ -69,7 +69,7 @@ A *tag* `v1.1.0` é criada no commit de merge deste Pull Request na `main`.
 - Tabelas no padrão `tbl_NNN_nome` e primeira migration.
 - CI no GitHub Actions e configuração de deploy (Render e Vercel).
 
-[1.1.0]: https://github.com/mariagramosa/quiz_vocacional_desweb/compare/v1.0.0...melhorias/checkup
+[1.1.0]: https://github.com/mariagramosa/quiz_vocacional_desweb/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mariagramosa/quiz_vocacional_desweb/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/mariagramosa/quiz_vocacional_desweb/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mariagramosa/quiz_vocacional_desweb/compare/v0.2.0...v0.3.0

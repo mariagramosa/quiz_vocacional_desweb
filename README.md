@@ -18,6 +18,8 @@ Este README documenta **tudo** sobre o projeto: como foi desenvolvido, onde est�
 | Painel do administrador | https://quiz-vocacional-ceub.vercel.app/admin/login |
 | API direto no Render | https://quiz-vocacional-api.onrender.com/api |
 | Repositório | https://github.com/mariagramosa/quiz_vocacional_desweb |
+| Documento de arquitetura | [docs/documento-de-arquitetura.pdf](docs/documento-de-arquitetura.pdf) |
+| Histórico de versões | [CHANGELOG.md](CHANGELOG.md) |
 
 > A primeira visita depois de um tempo parado pode levar alguns segundos a mais: o banco (Neon, plano gratuito) desliga quando ninguém usa e religa sozinho.
 
@@ -28,14 +30,16 @@ Este README documenta **tudo** sobre o projeto: como foi desenvolvido, onde est�
 3. [Arquitetura e hospedagem](#arquitetura-e-hospedagem)
 4. [Estrutura do repositório](#estrutura-do-repositório)
 5. [Banco de dados](#banco-de-dados)
-6. [Segurança](#segurança)
-7. [Acessibilidade, Mobile First e performance](#acessibilidade-mobile-first-e-performance)
-8. [Testes e integração contínua](#testes-e-integração-contínua)
-9. [Como rodar localmente](#como-rodar-localmente)
-10. [Implantação (deploy)](#implantação-deploy)
-11. [Fluxo de trabalho no Git](#fluxo-de-trabalho-no-git)
-12. [Skills](#skills)
-13. [Histórico](#histórico)
+6. [Rotas da API](#rotas-da-api)
+7. [Segurança](#segurança)
+8. [Acessibilidade, Mobile First e performance](#acessibilidade-mobile-first-e-performance)
+9. [Testes e integração contínua](#testes-e-integração-contínua)
+10. [Como rodar localmente](#como-rodar-localmente)
+11. [Implantação (deploy)](#implantação-deploy)
+12. [Fluxo de trabalho no Git](#fluxo-de-trabalho-no-git)
+13. [Skills](#skills)
+14. [Documentação do projeto](#documentação-do-projeto)
+15. [Histórico](#histórico)
 
 ## Funcionalidades
 
@@ -55,7 +59,7 @@ Este README documenta **tudo** sobre o projeto: como foi desenvolvido, onde est�
 | Back-end | **NestJS 12** (Node.js 24 LTS + TypeScript) | Framework exigido pela disciplina; arquitetura modular |
 | API | REST + **Swagger/OpenAPI** | Documentação automática em `/api/docs` |
 | ORM / migrations | **Prisma 7** | Consultas tipadas e parametrizadas; migrations versionadas |
-| Banco de dados | **PostgreSQL** (Neon) | Relacional, gratuito e gerenciado na nuvem |
+| Banco de dados | **PostgreSQL 18** (Neon) | Relacional, gratuito e gerenciado na nuvem |
 | Autenticação | **JWT** (HS256) + hash de senha **scrypt**, com `@nestjs/authentication` | Login do administrador; pacote oficial do NestJS |
 | Testes | Vitest, Testing Library, Supertest, Playwright (E2E) | Unitários, integração e ponta a ponta |
 | CI/CD | GitHub Actions + deploy automático (Vercel e Render) | Todo push na `main` é testado e publicado |
@@ -117,6 +121,7 @@ quiz_vocacional_desweb/
 ├── .github/
 │   ├── workflows/           CI (testes), deploy automático e keep-alive
 │   └── dependabot.yml       atualizações de dependências
+├── docs/                    documento de arquitetura (PDF e Word)
 ├── CHANGELOG.md             versões do projeto
 └── render.yaml              configuração da API no Render
 ```
@@ -142,6 +147,9 @@ PostgreSQL acessado pelo Prisma. As tabelas seguem o padrão exigido **`tbl` + n
 2. Cada alternativa escolhida soma 1 ponto no seu perfil (0 a 12 pontos por perfil).
 3. Os até 3 perfis com mais pontos formam o código do estudante (ex.: `ISA`); empates seguem a ordem R-I-A-S-E-C.
 4. Cada curso tem perfis com peso de 1 a 3. A **afinidade** (0–100%) é a média dos pontos do estudante nesses perfis, ponderada pelo peso, em relação ao perfil mais forte dele. O resultado mostra os 6 cursos com maior afinidade.
+
+Exemplo: o estudante fez I = 5, C = 3, R = 2, A = 1, S = 1 e E = 0 (código `ICR`). Ciência da Computação tem pesos
+I = 3, C = 2 e R = 1. Afinidade = (5×3 + 3×2 + 2×1) ÷ ((3 + 2 + 1) × 5) = 23 ÷ 30 = **77%**.
 
 **Dados iniciais** (`backend/prisma/dados.ts`): 24 cursos presenciais do CEUB com grau, duração, turnos e campus conferidos nas páginas oficiais em 30/11/2026; descrições, pesos RIASEC e perguntas escritos pela equipe. O seed (`npm run db:seed`) pode rodar várias vezes sem duplicar: atualiza áreas e cursos e só cria perguntas se o banco não tiver nenhuma.
 
@@ -208,7 +216,7 @@ Baseada no **OWASP Top 10**:
 
 Total: 35 testes na API (26 unitários + 9 e2e), 13 de telas e 38 E2E com Playwright (19 cenários × desktop e celular; 2 pulados de propósito no celular por usarem teclado físico).
 
-O workflow `.github/workflows/ci.yml` roda em todo push e Pull Request:
+O workflow `.github/workflows/ci.yml` roda em todo Pull Request e em todo push na `main`:
 
 1. **Back-end**: `npm audit`, lint, build, testes unitários e e2e da API.
 2. **Front-end**: `npm audit`, lint, testes de componentes e build.
@@ -289,6 +297,16 @@ reúnem as regras de cada parte do sistema, aplicadas a este código.
 | `quiz-design` (criada pela equipe) | `frontend/.claude/skills/` | UI/UX: identidade visual, paleta com contraste AA, tipografia, componentes e padrões de tela, para evitar layout genérico |
 | `quiz-backend` (criada pela equipe) | `backend/.claude/skills/` | Módulos NestJS, HTTP (métodos, status, cabeçalhos, CORS, cookies), Swagger, Prisma e padrão `tbl_NNN_nome`, OWASP, hash de senha, JWT e segredos |
 | `nestjs`, `nestjs-auth`, `nestjs-data`, `nestjs-feature`, `nestjs-testing`, `nestjs-production` (oficiais, pacote `@nestjs/skills`) | `backend/.claude/skills/` | Boas práticas do framework NestJS |
+
+## Documentação do projeto
+
+| Documento | Conteúdo |
+|---|---|
+| Este README | Visão completa: tecnologias, arquitetura, hospedagem, banco, rotas, segurança, testes, deploy e como rodar |
+| [Documento de arquitetura](docs/documento-de-arquitetura.pdf) ([versão Word](docs/documento-de-arquitetura.docx)) | Documento de Arquitetura de Sistema Web, versão 1.3: requisitos, camadas, componentes, fluxo de dados, segurança, escalabilidade, ambientes e decisões arquiteturais (ADRs) |
+| [Swagger](https://quiz-vocacional-ceub.vercel.app/api/docs) | Todas as rotas da API, com exemplos, status de resposta e teste direto no navegador |
+| [CHANGELOG](CHANGELOG.md) | O que mudou em cada versão (`v0.1.0` a `v1.1.0`) |
+| Skills (`.claude/skills/`) | Regras de front-end, design e back-end aplicadas ao projeto |
 
 ## Histórico
 
