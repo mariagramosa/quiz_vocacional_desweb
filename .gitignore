@@ -9,6 +9,10 @@ coverage/
 .env.*
 !.env.example
 
+# Relatórios do Playwright (testes E2E)
+playwright-report/
+test-results/
+
 # Prisma Client gerado
 backend/src/generated/
 

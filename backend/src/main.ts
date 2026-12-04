@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
@@ -19,8 +20,12 @@ export function configurarApp(app: INestApplication) {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   configurarApp(app);
+
+  // A API fica atrás de proxies (Vercel → Render). Com isso o limite de requisições
+  // usa o IP do visitante (X-Forwarded-For, que a Vercel reescreve) e não o IP do proxy.
+  app.set('trust proxy', true);
 
   // CORS: só é necessário se o front chamar a API direto (sem o proxy da Vercel).
   const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean) ?? [];

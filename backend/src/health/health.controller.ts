@@ -1,3 +1,4 @@
+import { Public } from '@nestjs/authentication';
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -5,9 +6,12 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @ApiTags('health')
+@SkipThrottle() // acessada pelos monitores de keep-alive
+@Public() // rota aberta para o site e os monitores
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
