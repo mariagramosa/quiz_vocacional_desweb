@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://quiz-vocacional-ceub.vercel.app/sitemap.xml
