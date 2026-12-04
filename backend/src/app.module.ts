@@ -5,6 +5,7 @@ import { AuthenticationModule } from '@nestjs/authentication';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { validarAmbiente } from './config/ambiente.js';
 import { CursosModule } from './cursos/cursos.module.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -12,7 +13,8 @@ import { QuizModule } from './quiz/quiz.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    // Confere as variáveis de ambiente ao iniciar (ver config/ambiente.ts).
+    ConfigModule.forRoot({ isGlobal: true, validate: validarAmbiente }),
     // Limite padrão por IP: 120 requisições por minuto (rotas podem apertar com @Throttle).
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     // Guard global: toda rota exige JWT, exceto as marcadas com @Public().

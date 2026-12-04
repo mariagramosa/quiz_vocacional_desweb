@@ -13,13 +13,15 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      # Dependências de produção: falha só em vulnerabilidade crítica (análise no README).
+      - run: npm audit --omit=dev --audit-level=critical
       - run: npm run lint
       - run: npm run build
       - run: npm test
@@ -32,13 +34,15 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      # Dependências de produção: falha só em vulnerabilidade crítica (análise no README).
+      - run: npm audit --omit=dev --audit-level=critical
       - run: npm run lint
       - run: npm test
       - run: npm run build
@@ -65,8 +69,8 @@ jobs:
       ADMIN_NOME: Admin CI
       ADMIN_SENHA: senha-somente-do-ci-123
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
