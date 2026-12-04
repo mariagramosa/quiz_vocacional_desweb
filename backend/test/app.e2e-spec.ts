@@ -66,6 +66,10 @@ describe('API (e2e)', () => {
       .expect({ status: 'ok', banco: 'ok' });
   });
 
+  it('GET /api/health/ping responde 200 sem login', () => {
+    return request(app.getHttpServer()).get('/api/health/ping').expect(200).expect({ status: 'ok' });
+  });
+
   it('envia cabeçalhos de segurança do helmet', async () => {
     const resposta = await request(app.getHttpServer()).get('/api/health');
     expect(resposta.headers['x-content-type-options']).toBe('nosniff');
