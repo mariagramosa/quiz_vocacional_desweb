@@ -1,0 +1,61 @@
+# Deploy automático: quando o CI passa na main, publica a API (Render) e o site (Vercel).
+# Segredos do repositório (Settings → Secrets and variables → Actions → Secrets):
+#   RENDER_DEPLOY_HOOK  URL do "Deploy Hook" do serviço no Render (Settings → Deploy Hook)
+#   VERCEL_TOKEN        token criado em https://vercel.com/account/tokens
+# Sem os segredos, o job correspondente só avisa e não falha.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  api:
+    name: API no Render
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    steps:
+      - name: Disparar deploy no Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::warning::Segredo RENDER_DEPLOY_HOOK não definido; deploy da API não disparado."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          echo "Deploy da API disparado no Render."
+
+  site:
+    name: Site na Vercel
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # Identificadores do projeto na Vercel (não são segredos).
+      VERCEL_ORG_ID: team_zDH2Db3pYdYECeZGjgaNpd1k
+      VERCEL_PROJECT_ID: prj_w9B7Ez2n0urSguNTVZiBk0RbgyHw
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publicar na Vercel
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::Segredo VERCEL_TOKEN não definido; site não publicado."
+            exit 0
+          fi
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"

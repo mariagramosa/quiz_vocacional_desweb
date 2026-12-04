@@ -5,17 +5,21 @@ Aplicação web **pública e gratuita** que ajuda estudantes recém-saídos do E
 Projeto da disciplina **Desenvolvimento Web** — Prof. William Ribeiro.
 Equipe: **Maria Rita** e **Cauã Cavalhieri**.
 
-> 🚧 Em desenvolvimento. Este README é atualizado a cada etapa e documenta **tudo** sobre o projeto: como foi desenvolvido, onde está hospedado, banco de dados, frameworks e decisões técnicas.
+Este README documenta **tudo** sobre o projeto: como foi desenvolvido, onde está hospedado, banco de dados, frameworks e decisões técnicas.
 
 ## Links
 
 | O quê | Endereço |
 |---|---|
-| Site (produção) | _a definir após o primeiro deploy na Vercel_ |
-| API (produção) | `<site>/api` (repassada pela Vercel para o Render) |
-| Documentação da API (Swagger) | `<site>/api/docs` |
-| Verificação de saúde | `<site>/api/health` |
+| **Site (produção)** | https://quiz-vocacional-ceub.vercel.app |
+| API (produção) | https://quiz-vocacional-ceub.vercel.app/api (repassada pela Vercel para o Render) |
+| Documentação da API (Swagger) | https://quiz-vocacional-ceub.vercel.app/api/docs |
+| Verificação de saúde (API + banco) | https://quiz-vocacional-ceub.vercel.app/api/health |
+| Painel do administrador | https://quiz-vocacional-ceub.vercel.app/admin/login |
+| API direto no Render | https://quiz-vocacional-api.onrender.com/api |
 | Repositório | https://github.com/mariagramosa/quiz_vocacional_desweb |
+
+> A primeira visita depois de um tempo parado pode levar alguns segundos a mais: o banco (Neon, plano gratuito) desliga quando ninguém usa e religa sozinho.
 
 ## Sumário
 
@@ -74,7 +78,7 @@ Neon ──── PostgreSQL gerenciado
 - **Front-end na Vercel**: hospedagem estática com CDN e HTTPS automático.
 - **API no Render** (plano gratuito). Esse plano "adormece" o serviço após 15 min sem acesso; para evitar a espera de ~1 min ao acordar, um monitor (UptimeRobot) e um workflow do GitHub Actions (`keep-alive.yml`) acessam `/api/health/ping` periodicamente. Essa rota não consulta o banco: assim o Neon (plano gratuito, 100 horas de computação por mês) pode suspender quando ninguém usa o quiz.
 - **Mesma origem**: a Vercel repassa `/api/*` para o Render (`frontend/vercel.json`). Para o navegador, site e API estão no mesmo domínio — não há problema de CORS nem de cookies entre domínios.
-- **Banco no Neon**: PostgreSQL gratuito, com backups automáticos e conexão criptografada (`sslmode=require`).
+- **Banco no Neon**: PostgreSQL gratuito, com backups automáticos e conexão criptografada (`sslmode=require`). Região: AWS São Paulo (`sa-east-1`); a API fica no Render em Virginia (EUA), região mais próxima disponível no plano gratuito.
 - Nenhum componente de produção roda em `localhost`; `localhost` é usado apenas durante o desenvolvimento.
 
 ## Estrutura do repositório
@@ -225,12 +229,19 @@ npm run dev               # http://localhost:5173 (repassa /api para a porta 300
 
 ## Implantação (deploy)
 
-_Passo a passo detalhado será preenchido após o primeiro deploy._
+Publicado em 04/12/2026. Como foi feito:
 
-1. **Neon**: criar o projeto PostgreSQL e copiar a string de conexão.
-2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL` e as variáveis `ADMIN_*` (o `JWT_SECRET` é gerado sozinho). A cada push na `main` o Render instala, compila, aplica as migrations, roda o seed e reinicia a API.
-3. **Vercel**: importar o repositório com *Root Directory* = `frontend` e colocar a URL do Render em `frontend/vercel.json`. A cada push na `main` o site é publicado.
-4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health/ping` a cada 5–10 min.
+1. **Neon** (banco): projeto `quiz-vocacional`, PostgreSQL, região AWS São Paulo. A string de conexão usada é a **sem pooling** (sem `-pooler` no endereço), porque as migrations do Prisma precisam de conexão direta.
+2. **Render** (API): *New → Web Service → Public Git Repository* com este repositório, com as configurações do [`render.yaml`](render.yaml):
+   - Branch `main`, Root Directory `backend`, região Virginia, plano Free.
+   - Build: `npm ci --include=dev && npm run build && npx prisma migrate deploy && npm run db:seed` (instala, compila, aplica as migrations e carrega/atualiza os dados).
+   - Start: `npm run start:prod`. Health Check Path: `/api/health/ping`.
+   - Variáveis da tabela abaixo; o `JWT_SECRET` foi gerado pelo botão *Generate* do Render.
+   - Em *Settings → Deploy Hook*, a URL secreta do hook foi guardada no segredo `RENDER_DEPLOY_HOOK` do GitHub.
+3. **Vercel** (site): projeto `quiz-vocacional-ceub`, publicado com a CLI oficial a partir da pasta `frontend` (o `frontend/vercel.json` repassa `/api/*` para o Render e define os cabeçalhos de segurança).
+   - Um token da Vercel (*Account Settings → Tokens*) foi guardado no segredo `VERCEL_TOKEN` do GitHub.
+4. **Deploy automático** ([`deploy.yml`](.github/workflows/deploy.yml)): a cada merge na `main`, quando o CI passa, o GitHub Actions dispara o deploy da API no Render (pelo Deploy Hook) e publica o site na Vercel (pela CLI). Também pode ser rodado à mão em *Actions → Deploy → Run workflow*.
+5. **UptimeRobot**: monitor HTTP em `https://quiz-vocacional-ceub.vercel.app/api/health/ping` a cada 5 min, para a API não adormecer. O workflow `keep-alive.yml` faz o mesmo como reserva quando a variável `HEALTH_URL` está definida no repositório.
 
 ### Variáveis de ambiente
 
@@ -238,9 +249,11 @@ _Passo a passo detalhado será preenchido após o primeiro deploy._
 |---|---|---|
 | `DATABASE_URL` | Render | String de conexão do Neon (`sslmode=require`) |
 | `NODE_VERSION` | Render | `24` |
+| `NODE_ENV` | Render | `production` |
 | `JWT_SECRET` | Render (gerado automaticamente) | Chave que assina os JWT; no mínimo 32 bytes |
 | `ADMIN_EMAIL`, `ADMIN_NOME`, `ADMIN_SENHA` | Render | Primeiro administrador, criado pelo seed se não existir (senha com 12+ caracteres) |
 | `CORS_ORIGINS` | Render (opcional) | Só se o front chamar a API sem o proxy da Vercel |
+| `RENDER_DEPLOY_HOOK`, `VERCEL_TOKEN` | GitHub (segredos do repositório) | Usados pelo deploy automático (`deploy.yml`) |
 | `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health/ping` usada pelo keep-alive |
 
 ## Fluxo de trabalho no Git
@@ -265,3 +278,4 @@ em `backend/.claude/skills/`: guias de boas práticas para rotas, autenticação
 | 30/11/2026 | Quiz completo: dados dos 24 cursos presenciais, 12 perguntas RIASEC, rotas de cursos/quiz/resultados com limite de requisições, telas de início, quiz, resultado (PDF e link) e catálogo; testes unitários, e2e e de telas |
 | 30/11/2026 | Administrador: login com JWT (`@nestjs/authentication`, senha em scrypt, limite de tentativas), painel com resumo e cadastro de cursos e perguntas; testes de autenticação |
 | 30/11/2026 | Testes E2E com Playwright (desktop e celular) e acessibilidade com axe-core; job E2E no CI com PostgreSQL |
+| 04/12/2026 | Rota `/api/health/ping` (keep-alive sem consultar o banco) e deploy em produção: Neon, Render e Vercel |
