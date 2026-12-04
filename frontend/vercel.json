@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://URL-DA-API-NO-RENDER.onrender.com/api/:path*"
+      "destination": "https://quiz-vocacional-api.onrender.com/api/:path*"
     },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
