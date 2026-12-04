@@ -1,6 +1,7 @@
 # Mantém a API do Render (plano gratuito) acordada: sem acessos ela "dorme" após 15 min.
 # Complementa o monitor do UptimeRobot. A URL fica na variável do repositório HEALTH_URL
-# (Settings → Secrets and variables → Actions → Variables), ex.: https://SEU-SITE.vercel.app/api/health
+# (Settings → Secrets and variables → Actions → Variables), ex.: https://SEU-SITE.vercel.app/api/health/ping
+# A rota /ping não consulta o banco, para o Neon (plano gratuito) poder suspender e economizar horas.
 name: Keep-alive
 
 on:

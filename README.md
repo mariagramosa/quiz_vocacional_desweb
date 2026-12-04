@@ -72,7 +72,7 @@ Neon ──── PostgreSQL gerenciado
 ```
 
 - **Front-end na Vercel**: hospedagem estática com CDN e HTTPS automático.
-- **API no Render** (plano gratuito). Esse plano "adormece" o serviço após 15 min sem acesso; para evitar a espera de ~1 min ao acordar, um monitor (UptimeRobot) e um workflow do GitHub Actions (`keep-alive.yml`) acessam `/api/health` periodicamente.
+- **API no Render** (plano gratuito). Esse plano "adormece" o serviço após 15 min sem acesso; para evitar a espera de ~1 min ao acordar, um monitor (UptimeRobot) e um workflow do GitHub Actions (`keep-alive.yml`) acessam `/api/health/ping` periodicamente. Essa rota não consulta o banco: assim o Neon (plano gratuito, 100 horas de computação por mês) pode suspender quando ninguém usa o quiz.
 - **Mesma origem**: a Vercel repassa `/api/*` para o Render (`frontend/vercel.json`). Para o navegador, site e API estão no mesmo domínio — não há problema de CORS nem de cookies entre domínios.
 - **Banco no Neon**: PostgreSQL gratuito, com backups automáticos e conexão criptografada (`sslmode=require`).
 - Nenhum componente de produção roda em `localhost`; `localhost` é usado apenas durante o desenvolvimento.
@@ -140,6 +140,7 @@ Documentação interativa completa em `/api/docs` (Swagger).
 | Método | Rota | Descrição | Respostas |
 |---|---|---|---|
 | GET | `/api/health` | API e banco funcionando? | 200, 503 |
+| GET | `/api/health/ping` | Só a API (sem consultar o banco), para os monitores de keep-alive | 200 |
 | GET | `/api/cursos` | Cursos ativos com seus perfis RIASEC | 200 |
 | GET | `/api/cursos/:slug` | Um curso | 200, 404 |
 | GET | `/api/quiz/perguntas` | Perguntas e alternativas (sem revelar o perfil de cada alternativa) | 200 |
@@ -229,7 +230,7 @@ _Passo a passo detalhado será preenchido após o primeiro deploy._
 1. **Neon**: criar o projeto PostgreSQL e copiar a string de conexão.
 2. **Render**: criar o serviço pelo Blueprint (`render.yaml`) e informar `DATABASE_URL` e as variáveis `ADMIN_*` (o `JWT_SECRET` é gerado sozinho). A cada push na `main` o Render instala, compila, aplica as migrations, roda o seed e reinicia a API.
 3. **Vercel**: importar o repositório com *Root Directory* = `frontend` e colocar a URL do Render em `frontend/vercel.json`. A cada push na `main` o site é publicado.
-4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health` a cada 5–10 min.
+4. **UptimeRobot** e variável `HEALTH_URL` do GitHub: monitorar `/api/health/ping` a cada 5–10 min.
 
 ### Variáveis de ambiente
 
@@ -240,7 +241,7 @@ _Passo a passo detalhado será preenchido após o primeiro deploy._
 | `JWT_SECRET` | Render (gerado automaticamente) | Chave que assina os JWT; no mínimo 32 bytes |
 | `ADMIN_EMAIL`, `ADMIN_NOME`, `ADMIN_SENHA` | Render | Primeiro administrador, criado pelo seed se não existir (senha com 12+ caracteres) |
 | `CORS_ORIGINS` | Render (opcional) | Só se o front chamar a API sem o proxy da Vercel |
-| `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health` usada pelo keep-alive |
+| `HEALTH_URL` | GitHub (variável do repositório) | URL de `/api/health/ping` usada pelo keep-alive |
 
 ## Fluxo de trabalho no Git
 

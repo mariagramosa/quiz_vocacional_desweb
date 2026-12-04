@@ -13,7 +13,7 @@ services:
     # O seed só cria/atualiza dados (pode rodar a cada deploy sem duplicar).
     buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy && npm run db:seed
     startCommand: npm run start:prod
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/ping
     autoDeploy: true
     envVars:
       - key: NODE_VERSION

@@ -16,6 +16,15 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Não consulta o banco: os monitores de keep-alive mantêm a API acordada sem impedir
+  // que o banco (Neon, plano gratuito) suspenda e economize horas de computação.
+  @Get('ping')
+  @ApiOperation({ summary: 'Verifica só se a API está no ar (sem consultar o banco)' })
+  @ApiOkResponse({ description: 'API online', schema: { example: { status: 'ok' } } })
+  ping() {
+    return { status: 'ok' };
+  }
+
   @Get()
   @ApiOperation({ summary: 'Verifica se a API e o banco de dados estão funcionando' })
   @ApiOkResponse({

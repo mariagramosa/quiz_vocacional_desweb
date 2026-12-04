@@ -9,6 +9,13 @@ describe('HealthController', () => {
     await expect(controller.verificar()).resolves.toEqual({ status: 'ok', banco: 'ok' });
   });
 
+  it('ping responde ok sem consultar o banco', () => {
+    const prisma = { $queryRaw: vi.fn() };
+    const controller = new HealthController(prisma as unknown as PrismaService);
+    expect(controller.ping()).toEqual({ status: 'ok' });
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
   it('retorna 503 quando o banco está indisponível', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('sem conexão')) };
     const controller = new HealthController(prisma as unknown as PrismaService);
