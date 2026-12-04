@@ -51,7 +51,7 @@ Este README documenta **tudo** sobre o projeto: como foi desenvolvido, onde est�
 |---|---|---|
 | Front-end | **React 19 + TypeScript**, Vite 8 | SPA rápida, tipada, build otimizado |
 | Estilo | **Tailwind CSS 4** | Mobile First com classes utilitárias, CSS final pequeno |
-| Rotas / dados | React Router, TanStack Query, Zod | Navegação, cache de requisições e validação de formulários |
+| Rotas / dados | React Router, TanStack Query | Navegação (páginas carregadas sob demanda) e cache das requisições |
 | Back-end | **NestJS 12** (Node.js 24 LTS + TypeScript) | Framework exigido pela disciplina; arquitetura modular |
 | API | REST + **Swagger/OpenAPI** | Documentação automática em `/api/docs` |
 | ORM / migrations | **Prisma 7** | Consultas tipadas e parametrizadas; migrations versionadas |
@@ -94,23 +94,31 @@ quiz_vocacional_desweb/
 │   ├── src/
 │   │   ├── main.ts          inicialização: prefixo /api, helmet, validação, Swagger
 │   │   ├── app.module.ts    módulo raiz (+ limite de requisições)
+│   │   ├── config/          conferência das variáveis de ambiente ao iniciar
 │   │   ├── prisma/          conexão com o banco (PrismaService)
 │   │   ├── health/          GET /api/health
 │   │   ├── cursos/          GET /api/cursos
 │   │   ├── quiz/            perguntas, cálculo RIASEC (pontuacao.ts) e resultados
 │   │   ├── auth/            login do administrador (JWT) e verificação do token
 │   │   └── admin/           rotas do painel: resumo, cursos e perguntas
-│   └── test/                testes e2e da API
+│   ├── test/                testes e2e da API
+│   └── .claude/skills/      skills do back-end (quiz-backend + oficiais do NestJS)
 ├── frontend/                SPA React
 │   ├── src/
+│   │   ├── rotas.tsx        rotas (páginas carregadas sob demanda)
 │   │   ├── paginas/         Início, Quiz, Resultado, Cursos, 404
 │   │   ├── admin/           login e painel do administrador
 │   │   ├── componentes/     Layout, cartão de curso, estados de carregando/erro
 │   │   └── api.ts           chamadas à API
+│   ├── public/              favicon, robots.txt e sitemap.xml
 │   ├── e2e/                 testes E2E (Playwright + axe-core)
-│   └── vercel.json          proxy /api → Render e cabeçalhos de segurança
-├── .github/workflows/       CI (testes) e keep-alive
-└── render.yaml              configuração da API no Render (Blueprint)
+│   ├── .claude/skills/      skills do front-end (quiz-frontend, quiz-design)
+│   └── vercel.json          proxy /api → Render e cabeçalhos de segurança (CSP)
+├── .github/
+│   ├── workflows/           CI (testes), deploy automático e keep-alive
+│   └── dependabot.yml       atualizações de dependências
+├── CHANGELOG.md             versões do projeto
+└── render.yaml              configuração da API no Render
 ```
 
 ## Banco de dados
@@ -167,7 +175,7 @@ Limite de requisições (`@nestjs/throttler`): 120 por minuto por IP; 20 por min
 Baseada no **OWASP Top 10**:
 
 - **SQL Injection**: acesso ao banco só pelo Prisma (consultas parametrizadas).
-- **XSS**: o React escapa o conteúdo; cabeçalhos de segurança e CSP com `helmet` na API e na Vercel.
+- **XSS**: o React escapa o conteúdo (o projeto não usa `dangerouslySetInnerHTML`). O site envia uma **Content-Security-Policy** restrita (`frontend/vercel.json`): só roda script, estilo e chamadas do próprio domínio, e não pode ser aberto dentro de iframe (`frame-ancestors 'none'`, contra clickjacking). A API usa `helmet`. Também vão `Permissions-Policy` (sem câmera, microfone e localização), `X-Content-Type-Options`, `Referrer-Policy` e HSTS. Um teste E2E confere os cabeçalhos e falha se alguma página violar a CSP.
 - **Autenticação** (`@nestjs/authentication`): guard global — toda rota exige JWT, exceto as marcadas com `@Public()` (quiz, cursos, health, login). O token é assinado com `JWT_SECRET` (mínimo de 32 bytes, gerado pelo Render), vale 1 h e o administrador é recarregado do banco a cada requisição (removido = token sem efeito na hora).
 - **Login**: mesma resposta e mesmo tempo para e-mail inexistente e senha errada (não revela quais e-mails existem); 5 tentativas por minuto por IP.
 - **CSRF**: autenticação por token JWT no cabeçalho `Authorization` (não por cookie de sessão). No navegador, o token fica no `sessionStorage` da aba e some ao fechá-la.
@@ -175,7 +183,8 @@ Baseada no **OWASP Top 10**:
 - **Abuso / força bruta**: limite de requisições por IP (`@nestjs/throttler`), com o IP real do visitante lido do proxy (`trust proxy`).
 - **Senhas**: armazenadas só como hash **scrypt** (algoritmo recomendado pela OWASP, com sal aleatório). Nenhuma senha fica no código: o primeiro administrador vem das variáveis `ADMIN_*`.
 - **HTTPS** em todos os serviços publicados.
-- **Segredos**: em variáveis de ambiente (painéis do Render/Vercel). O `.env` está no `.gitignore`; só o `.env.example` (sem valores reais) é versionado.
+- **Segredos**: em variáveis de ambiente (painel do Render e segredos do GitHub). O `.env` está no `.gitignore`; só o `.env.example` (sem valores reais) é versionado. Ao iniciar, a API confere as variáveis (`backend/src/config/ambiente.ts`): `JWT_SECRET` com menos de 32 bytes ou `DATABASE_URL` inválida impedem a API de subir, com mensagem que nunca mostra o valor.
+- **Dependências**: `npm audit` roda no CI e o Dependabot abre Pull Requests com atualizações. Análise de 04/12/2026: o site não tem nenhuma vulnerabilidade conhecida; na API, as 3 apontadas (nível alto) estão no `effect`, usado só pelo Prisma CLI durante o build/migrations, nunca em código que recebe dados do usuário. A "correção" automática rebaixaria o Prisma para a versão 6 (incompatível), então o risco foi aceito e o CI bloqueia apenas vulnerabilidades críticas.
 - **Erros**: respostas não expõem detalhes internos (ex.: `/api/health` não mostra a mensagem do banco).
 - **LGPD**: o quiz é anônimo — nenhum dado pessoal do estudante é coletado.
 
@@ -184,7 +193,9 @@ Baseada no **OWASP Top 10**:
 - Layout pensado primeiro para celular e ampliado para telas maiores (Tailwind, breakpoints `sm:`/`md:`).
 - HTML semântico, `lang="pt-BR"`, link "Pular para o conteúdo", foco visível, navegação por teclado (o foco vai para o enunciado a cada pergunta), `role="status"`/`alert` para leitores de tela e contraste segundo a **WCAG 2.1 AA** — conferido automaticamente pelo axe-core nos testes E2E, no desktop e no celular.
 - Respeita `prefers-reduced-motion` (sem animações para quem pede).
-- Build do Vite com divisão de código; CSS final pequeno (Tailwind gera só as classes usadas).
+- **Code splitting**: só a página inicial vai no pacote principal; quiz, resultado, catálogo e o painel do administrador são baixados quando abertos (`frontend/src/rotas.tsx`). O estudante nunca baixa o código do painel. CSS final pequeno (Tailwind gera só as classes usadas, ~6 KB comprimido).
+- **Sem cascata de requisições**: perguntas e alternativas chegam numa única chamada; TanStack Query guarda as respostas em cache no navegador.
+- **Lighthouse** (Google), site publicado, 04/12/2026: **Desempenho 100, Acessibilidade 100, Boas práticas 100** no celular e no computador (primeira pintura em 1,1 s no celular simulado). SEO estava em 91 por falta do `robots.txt`, já adicionado junto com o `sitemap.xml`.
 
 ## Testes e integração contínua
 
@@ -193,12 +204,14 @@ Baseada no **OWASP Top 10**:
 | `npm test` | `backend/` | Testes unitários (Vitest) |
 | `npm run test:e2e` | `backend/` | Rotas da API de ponta a ponta (Supertest) |
 | `npm test` | `frontend/` | Telas React: quiz completo, resultado, filtros do catálogo, login e painel do admin, erros (Vitest + Testing Library) |
-| `npm run test:e2e` | `frontend/` | **E2E com Playwright**: sobe a API real + banco PostgreSQL + site compilado e testa no navegador (desktop e celular Pixel 7): quiz completo, link do resultado, andamento salvo, uso só com teclado, catálogo, 404, login/painel/sair do admin e **acessibilidade WCAG 2.1 AA com axe-core** em todas as páginas |
+| `npm run test:e2e` | `frontend/` | **E2E com Playwright**: sobe a API real + banco PostgreSQL + site compilado e testa no navegador (desktop e celular Pixel 7): quiz completo, link do resultado, andamento salvo, uso só com teclado, catálogo, 404, login/painel/sair do admin, **acessibilidade WCAG 2.1 AA com axe-core** em todas as páginas e **segurança** (cabeçalhos, nenhuma violação da CSP, robots.txt) |
+
+Total: 35 testes na API (26 unitários + 9 e2e), 13 de telas e 38 E2E com Playwright (19 cenários × desktop e celular; 2 pulados de propósito no celular por usarem teclado físico).
 
 O workflow `.github/workflows/ci.yml` roda em todo push e Pull Request:
 
-1. **Back-end**: lint, build, testes unitários e e2e da API.
-2. **Front-end**: lint, testes de componentes e build.
+1. **Back-end**: `npm audit`, lint, build, testes unitários e e2e da API.
+2. **Front-end**: `npm audit`, lint, testes de componentes e build.
 3. **E2E**: cria um PostgreSQL 17 descartável, aplica as migrations, roda o seed e executa o Playwright (desktop e celular). Se falhar, o relatório com capturas de tela fica disponível como artefato do job.
 
 Para rodar o E2E localmente: com o banco ligado e `backend/.env` preenchido (incluindo `ADMIN_EMAIL`/`ADMIN_SENHA`), execute uma vez `npx playwright install chromium` e depois `npm run test:e2e` em `frontend/`.
@@ -267,8 +280,15 @@ Duas pessoas trabalham no repositório, então:
 
 ## Skills
 
-Conforme a proposta da disciplina, o back-end usa as *skills* oficiais do NestJS (pacote `@nestjs/skills`),
-em `backend/.claude/skills/`: guias de boas práticas para rotas, autenticação, banco de dados, testes e produção.
+Conforme a proposta da disciplina ("Criar skills – Front End / Back End"), o projeto tem *skills*: guias que
+reúnem as regras de cada parte do sistema, aplicadas a este código.
+
+| Skill | Onde | Conteúdo |
+|---|---|---|
+| `quiz-frontend` (criada pela equipe) | `frontend/.claude/skills/` | Acessibilidade WCAG 2.1 AA, Mobile First, performance (code splitting), comunicação com a API por JWT, segurança no navegador (CSP, XSS) e testes |
+| `quiz-design` (criada pela equipe) | `frontend/.claude/skills/` | UI/UX: identidade visual, paleta com contraste AA, tipografia, componentes e padrões de tela, para evitar layout genérico |
+| `quiz-backend` (criada pela equipe) | `backend/.claude/skills/` | Módulos NestJS, HTTP (métodos, status, cabeçalhos, CORS, cookies), Swagger, Prisma e padrão `tbl_NNN_nome`, OWASP, hash de senha, JWT e segredos |
+| `nestjs`, `nestjs-auth`, `nestjs-data`, `nestjs-feature`, `nestjs-testing`, `nestjs-production` (oficiais, pacote `@nestjs/skills`) | `backend/.claude/skills/` | Boas práticas do framework NestJS |
 
 ## Histórico
 
@@ -279,3 +299,7 @@ em `backend/.claude/skills/`: guias de boas práticas para rotas, autenticação
 | 30/11/2026 | Administrador: login com JWT (`@nestjs/authentication`, senha em scrypt, limite de tentativas), painel com resumo e cadastro de cursos e perguntas; testes de autenticação |
 | 30/11/2026 | Testes E2E com Playwright (desktop e celular) e acessibilidade com axe-core; job E2E no CI com PostgreSQL |
 | 04/12/2026 | Rota `/api/health/ping` (keep-alive sem consultar o banco) e deploy em produção: Neon, Render e Vercel |
+| 04/12/2026 | Deploy automático pelo GitHub Actions após o CI |
+| 04/12/2026 | Revisão geral: code splitting, Content-Security-Policy, robots.txt/sitemap, conferência das variáveis de ambiente, `npm audit` no CI, Dependabot e skills próprias de front-end, design e back-end |
+
+As versões estão detalhadas no [CHANGELOG](CHANGELOG.md) e marcadas com *tags* no Git (`git tag` lista todas).
