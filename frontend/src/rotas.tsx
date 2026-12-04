@@ -1,32 +1,45 @@
 import type { RouteObject } from 'react-router'
-import { AdminCursos } from './admin/AdminCursos'
-import { AdminLayout } from './admin/AdminLayout'
-import { AdminLogin } from './admin/AdminLogin'
-import { AdminPerguntas } from './admin/AdminPerguntas'
-import { AdminResumo } from './admin/AdminResumo'
+import { Carregando } from './componentes/Estado'
 import { Layout } from './componentes/Layout'
-import { Cursos } from './paginas/Cursos'
 import { Inicio } from './paginas/Inicio'
 import { NaoEncontrado } from './paginas/NaoEncontrado'
-import { Quiz } from './paginas/Quiz'
-import { Resultado } from './paginas/Resultado'
 
+// Code splitting: só a página inicial vem no pacote principal. As outras páginas
+// (e todo o painel do administrador) são baixadas apenas quando o usuário as abre,
+// então o estudante nunca baixa o código do painel.
 export const rotas: RouteObject[] = [
   {
     element: <Layout />,
+    // Mostrado enquanto a primeira página aberta ainda está sendo baixada.
+    hydrateFallbackElement: <Carregando texto="Carregando…" />,
     children: [
       { index: true, element: <Inicio /> },
-      { path: 'quiz', element: <Quiz /> },
-      { path: 'resultado/:id', element: <Resultado /> },
-      { path: 'cursos', element: <Cursos /> },
-      { path: 'admin/login', element: <AdminLogin /> },
+      { path: 'quiz', lazy: async () => ({ Component: (await import('./paginas/Quiz')).Quiz }) },
+      {
+        path: 'resultado/:id',
+        lazy: async () => ({ Component: (await import('./paginas/Resultado')).Resultado }),
+      },
+      { path: 'cursos', lazy: async () => ({ Component: (await import('./paginas/Cursos')).Cursos }) },
+      {
+        path: 'admin/login',
+        lazy: async () => ({ Component: (await import('./admin/AdminLogin')).AdminLogin }),
+      },
       {
         path: 'admin',
-        element: <AdminLayout />,
+        lazy: async () => ({ Component: (await import('./admin/AdminLayout')).AdminLayout }),
         children: [
-          { index: true, element: <AdminResumo /> },
-          { path: 'cursos', element: <AdminCursos /> },
-          { path: 'perguntas', element: <AdminPerguntas /> },
+          {
+            index: true,
+            lazy: async () => ({ Component: (await import('./admin/AdminResumo')).AdminResumo }),
+          },
+          {
+            path: 'cursos',
+            lazy: async () => ({ Component: (await import('./admin/AdminCursos')).AdminCursos }),
+          },
+          {
+            path: 'perguntas',
+            lazy: async () => ({ Component: (await import('./admin/AdminPerguntas')).AdminPerguntas }),
+          },
         ],
       },
       { path: '*', element: <NaoEncontrado /> },

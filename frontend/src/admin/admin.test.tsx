@@ -32,7 +32,7 @@ it('sem login, o painel manda para a tela de entrar', async () => {
   simularApi({})
   const roteador = renderizarEm('/admin')
   await waitFor(() => expect(roteador.state.location.pathname).toBe('/admin/login'))
-  expect(screen.getByRole('heading', { name: 'Painel do administrador' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Painel do administrador' })).toBeInTheDocument()
 })
 
 it('login errado mostra a mensagem do servidor', async () => {
@@ -40,7 +40,7 @@ it('login errado mostra a mensagem do servidor', async () => {
     'POST /api/auth/login': () => ({ status: 401, corpo: { message: 'E-mail ou senha inválidos' } }),
   })
   renderizarEm('/admin/login')
-  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.com' } })
+  fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@b.com' } })
   fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'x' } })
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha inválidos')
@@ -54,7 +54,7 @@ it('login certo guarda o token e abre o resumo com o cabeçalho Authorization', 
     'GET /api/admin/resumo': () => ({ corpo: RESUMO }),
   })
   const roteador = renderizarEm('/admin/login')
-  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: ADMIN.email } })
+  fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: ADMIN.email } })
   fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'senha-certa' } })
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
